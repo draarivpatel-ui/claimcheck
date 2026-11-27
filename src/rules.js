@@ -1,4 +1,4 @@
-// rules.js — the deterministic verdict rules.
+// rules.js - the deterministic verdict rules.
 //
 // Every rule answers one question: can this atom be placed against a span in
 // the passage, and does that span agree with the claim? "No span" is
@@ -7,7 +7,7 @@
 
 import {
   contentWords, extractNumbers, extractYearsIn, sentenceAt, sentencesWithRoot,
-  escapeReg
+  escapeReg, stem, words
 } from './text.js';
 import { correlationHits, findCausalCues, hedgeHits, orderBounds } from './atomize.js';
 
@@ -55,15 +55,21 @@ export const RULES = [
 ];
 
 function numEqual(a, b) {
-  return Math.abs(a - b) < 1e-9;
+  const keyA = typeof a === 'object' ? a?.absKey : null;
+  const keyB = typeof b === 'object' ? b?.absKey : null;
+  if (keyA && keyB) return keyA === keyB;
+  const valueA = typeof a === 'object' ? a?.abs : a;
+  const valueB = typeof b === 'object' ? b?.abs : b;
+  if (!Number.isFinite(valueA) || !Number.isFinite(valueB)) return Object.is(valueA, valueB);
+  return Math.abs(valueA - valueB) < 1e-9;
 }
 
 function bestSentenceFor(claimText, sentences) {
-  const wanted = contentWords(claimText);
+  const wanted = new Set(contentWords(claimText).map(stem));
   let best = null;
   for (const s of sentences) {
-    const lower = s.text.toLowerCase();
-    const hits = wanted.filter((w) => lower.includes(w)).length;
+    const present = new Set(words(s.text).map(stem));
+    const hits = [...wanted].filter((w) => present.has(w)).length;
     if (hits > 0 && (!best || hits > best.hits)) best = { sentence: s, hits };
   }
   return best?.sentence ?? null;
@@ -75,17 +81,9 @@ function entityRanges(passage, entity) {
 }
 
 export function judgeNumber(atom, ctx) {
-  const { passage, sentences } = ctx;
+  const { sentences } = ctx;
   const anchor = atom.anchor;
   if (!anchor) {
-    const hit = extractNumbers(passage).find((n) => numEqual(n.abs, atom.abs) && n.unit === atom.unit);
-    if (hit) {
-      return {
-        verdict: VERDICT.SUPPORTED, rule: 'number_match',
-        quote: sentenceAt(passage, hit.start), evidence: { start: hit.start, end: hit.end },
-        fix: 'Figure appears in the passage; confirm the anchor word is the same subject.'
-      };
-    }
     return {
       verdict: VERDICT.UNVERIFIABLE, rule: 'anchor_absent', quote: atom.claimText,
       evidence: null, fix: 'No anchor word to search for; name what the figure measures.'
@@ -94,14 +92,6 @@ export function judgeNumber(atom, ctx) {
 
   const near = sentencesWithRoot(sentences, anchor.root);
   if (!near.length) {
-    const hit = extractNumbers(passage).find((n) => numEqual(n.abs, atom.abs) && n.unit === atom.unit);
-    if (hit) {
-      return {
-        verdict: VERDICT.SUPPORTED, rule: 'number_match',
-        quote: sentenceAt(passage, hit.start), evidence: { start: hit.start, end: hit.end },
-        fix: `The figure appears, but nothing near it says "${anchor.word}".`
-      };
-    }
     return {
       verdict: VERDICT.UNVERIFIABLE, rule: 'anchor_absent', quote: atom.claimText,
       evidence: null, fix: `"${anchor.word}" is never mentioned; add the passage line that defines it.`
@@ -114,7 +104,7 @@ export function judgeNumber(atom, ctx) {
       .filter((n) => !(n.raw.length === 4 && n.value >= 1000 && n.value <= 2099))
       .map((n) => ({ ...n, start: n.start + s.start, end: n.end + s.start, sentence: s }))
   );
-  const exact = figures.find((n) => numEqual(n.abs, atom.abs) && n.unit === atom.unit);
+  const exact = figures.find((n) => numEqual(n, atom) && n.unit === atom.unit);
   if (exact) {
     return {
       verdict: VERDICT.SUPPORTED, rule: 'number_match',
@@ -122,7 +112,7 @@ export function judgeNumber(atom, ctx) {
       fix: 'Figure matches; the anchor word lines up.'
     };
   }
-  const sameDigits = figures.find((n) => numEqual(n.abs, atom.abs) && n.unit !== atom.unit);
+  const sameDigits = figures.find((n) => numEqual(n, atom) && n.unit !== atom.unit);
   if (sameDigits) {
     return {
       verdict: VERDICT.UNSUPPORTED, rule: 'number_unit_mismatch',
@@ -169,12 +159,18 @@ export function judgeDate(atom, ctx) {
     const near = sentences.filter((s) =>
       entityRanges(s.text, entityAtom.entity).length > 0
     );
-    const years = near.flatMap((s) => extractYearsIn(s.text));
+    const years = near.flatMap((s) => extractYearsIn(s.text).map((y) => ({
+      ...y,
+      start: y.start + s.start,
+      end: y.end + s.start,
+      sentence: s
+    })));
     if (years.length) {
+      const first = years[0];
       return {
         verdict: VERDICT.UNSUPPORTED, rule: 'date_mismatch',
-        quote: near[0].text,
-        evidence: { start: near[0].start, end: near[0].end },
+        quote: first.sentence.text,
+        evidence: { start: first.start, end: first.end },
         fix: `Passage dates ${entityAtom.text} to ${[...new Set(years.map((y) => y.text))].join(', ')}; use that year.`
       };
     }

@@ -1,4 +1,4 @@
-// text.js — shared text primitives for ClaimCheck.
+// text.js - shared text primitives for ClaimCheck.
 // Everything here is deterministic and dependency-free: no regex state leaks,
 // no locale surprises beyond Unicode case folding.
 
@@ -43,7 +43,7 @@ export function splitSentences(text) {
 }
 
 export function words(text) {
-  return String(text ?? '').toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}'’.-]*/gu) ?? [];
+  return String(text ?? '').toLowerCase().match(/[\p{L}\p{N}]+(?:['’.-][\p{L}\p{N}]+)*/gu) ?? [];
 }
 
 export function contentWords(text) {
@@ -59,9 +59,24 @@ export function stem(word) {
   return w;
 }
 
-// Numeric atom extraction: "1,200,000", "1.2 million", "3.4", "47%", "9".
-const NUM_RE = /(?<![\p{L}\p{N}])(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(?![\p{L}\p{N}])/gu;
+// Numeric atom extraction: "1,200,000", "1.2 million", "3.4", "47%", "2x", "9".
+const NUM_RE = /(?<![\p{L}\p{N}])(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)/gu;
 const UNIT_AFTER_RE = /^\s?(%|percent|percentage points?|million|billion|thousand|x)\b/i;
+const LETTER_OR_DIGIT_RE = /[\p{L}\p{N}]/u;
+
+function canonicalDecimalKey(raw, mult = 1) {
+  const clean = String(raw ?? '').replace(/,/g, '');
+  if (!/^\d+(?:\.\d+)?$/.test(clean)) return null;
+  const [whole, frac = ''] = clean.split('.');
+  const shift = Math.round(Math.log10(mult));
+  const digitsWithZeros = `${whole}${frac}`;
+  const exponent = whole.length + shift - digitsWithZeros.length;
+  let digits = digitsWithZeros.replace(/^0+/, '');
+  if (!digits) return '0';
+  const trailingZeros = digits.match(/0*$/)?.[0].length ?? 0;
+  digits = digits.slice(0, digits.length - trailingZeros);
+  return `${digits}e${exponent + trailingZeros}`;
+}
 
 export function extractNumbers(text) {
   const src = String(text ?? '');
@@ -70,6 +85,11 @@ export function extractNumbers(text) {
   let m;
   while ((m = NUM_RE.exec(src))) {
     const raw = m[0];
+    const next = src[m.index + raw.length] ?? '';
+    if (LETTER_OR_DIGIT_RE.test(next)) {
+      const afterX = src[m.index + raw.length + 1] ?? '';
+      if (!/x/i.test(next) || LETTER_OR_DIGIT_RE.test(afterX)) continue;
+    }
     const tail = src.slice(m.index + raw.length);
     const um = UNIT_AFTER_RE.exec(tail);
     let unit = 'plain';
@@ -78,10 +98,12 @@ export function extractNumbers(text) {
     if (um) {
       const u = um[1].toLowerCase();
       unitText = um[1];
-      if (u === '%' || u.startsWith('percent')) unit = 'pct';
+      if (u === '%' || u === 'percent') unit = 'pct';
+      else if (u.startsWith('percentage')) unit = 'pp';
       else if (u === 'million') { mult = 1e6; unit = 'plain'; }
       else if (u === 'billion') { mult = 1e9; unit = 'plain'; }
       else if (u === 'thousand') { mult = 1e3; unit = 'plain'; }
+      else if (u === 'x') unit = 'multiplier';
     }
     const value = Number(raw.replace(/,/g, ''));
     const end = m.index + raw.length + (um ? um[0].length : 0);
@@ -92,6 +114,7 @@ export function extractNumbers(text) {
       raw,
       value,
       abs: value * mult,
+      absKey: canonicalDecimalKey(raw, mult),
       unit,
       unitText
     });
@@ -100,7 +123,7 @@ export function extractNumbers(text) {
 }
 
 // Years are pulled out separately so "1962" is a date atom, not a number atom.
-const YEAR_RE = /\b(1[0-9]{3}|20[0-9]{2})\b/g;
+const YEAR_RE = /(?<![\p{L}\p{N}])(1[0-9]{3}|20[0-9]{2})(?![\p{L}\p{N}])/gu;
 
 export function extractDates(text) {
   const src = String(text ?? '');
@@ -139,7 +162,7 @@ export function sentenceAt(passage, index) {
 export function sentencesWithRoot(sentences, root) {
   const r = String(root ?? '').toLowerCase();
   if (!r) return [];
-  return sentences.filter((s) => s.text.toLowerCase().includes(r));
+  return sentences.filter((s) => words(s.text).some((word) => stem(word) === r));
 }
 
 export function escapeReg(s) {
@@ -167,5 +190,6 @@ export function escapeHtml(s) {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }

@@ -1,12 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 import {
   analyze, diffAnalyses, atomizeClaim, splitClaims, splitSentences,
   extractEntities, hedgeHits, findCausalCues, extractNumbers,
   VERDICT, RULES, SAMPLES, REVISION_CLAIMS,
-  sentenceAt, keyAtoms
+  sentenceAt, keyAtoms, escapeHtml, words
 } from '../src/index.js';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const run = (passage, claims) => analyze({ passage, claims });
 const find = (report, type, text) => report.atoms.find((a) => a.type === type && a.text === text);
@@ -95,7 +101,7 @@ test('sentence splitting keeps offsets and decimal numbers intact', () => {
 // ------------------------------------------------------------------- numbers
 
 test('number_match: a figure with the same anchor is SUPPORTED', () => {
-  const r = run('The reservoir supplies water to 1.2 million residents.', ['Water reaches 1.2 million residents.']);
+  const r = run('The reservoir supplies water to 1.2 million residents.', ['The reservoir supplies 1.2 million residents.']);
   assert.equal(verdictOf(r, 'NUMBER', '1.2 million'), VERDICT.SUPPORTED);
   assert.equal(find(r, 'NUMBER', '1.2 million').rule, 'number_match');
 });
@@ -392,4 +398,185 @@ test('sentenceAt returns the sentence containing an offset', () => {
 test('extractNumbers ignores digits glued inside longer words', () => {
   assert.equal(extractNumbers('Model X1 shipped.').length, 0);
   assert.equal(extractNumbers('Model 1 shipped.').length, 1);
+});
+
+test('words strips sentence punctuation and keeps internal decimal points', () => {
+  assert.deepEqual(words('Costs rose 1.2 degrees.'), ['costs', 'rose', '1.2', 'degrees']);
+});
+
+// ------------------------------------------------------------ regression pass
+
+test('entity spans slice back exactly even with repeated whitespace', () => {
+  for (const src of ['The  Meridian Dam opened.', 'Meridian   Dam opened.', 'The Meridian Dam opened.']) {
+    for (const entity of extractEntities(src)) {
+      assert.equal(src.slice(entity.start, entity.end), entity.text);
+    }
+    for (const atom of atomizeClaim(src, 0)) {
+      assert.equal(src.slice(atom.start, atom.end), atom.text);
+    }
+  }
+});
+
+test('the same figure under a different subject is not support', () => {
+  const r = run('The spillway has 9 gates.', ['The reservoir serves 9 residents.']);
+  const n = find(r, 'NUMBER', '9');
+  assert.equal(n.verdict, VERDICT.UNVERIFIABLE);
+  assert.equal(n.rule, 'anchor_absent');
+});
+
+test('an anchor root does not match inside a longer unrelated word', () => {
+  const r = run('The concatenation had 9 fish.', ['The cat had 9 fish.']);
+  const n = find(r, 'NUMBER', '9');
+  assert.equal(n.verdict, VERDICT.UNVERIFIABLE);
+  assert.equal(n.rule, 'anchor_absent');
+});
+
+test('huge and high precision figures compare exactly', () => {
+  const huge = '9'.repeat(400);
+  const same = run(`The pump moved ${huge} liters.`, [`The pump moved ${huge} liters.`]);
+  assert.equal(find(same, 'NUMBER', huge).verdict, VERDICT.SUPPORTED);
+
+  const close = run('The counter is at 9007199254740992 events.', ['The counter is at 9007199254740993 events.']);
+  const n = find(close, 'NUMBER', '9007199254740993');
+  assert.equal(n.verdict, VERDICT.UNSUPPORTED);
+  assert.equal(n.rule, 'number_mismatch');
+});
+
+test('x is a multiplier unit, not a plain count', () => {
+  const direct = extractNumbers('Growth reached 2x this year.')[0];
+  assert.equal(direct.text, '2x');
+  assert.equal(direct.unit, 'multiplier');
+
+  const r = run('Growth reached 2 x this year.', ['Growth reached 2 this year.']);
+  const n = find(r, 'NUMBER', '2');
+  assert.equal(n.verdict, VERDICT.UNSUPPORTED);
+  assert.equal(n.rule, 'number_unit_mismatch');
+});
+
+test('date_mismatch evidence is the exact mismatched year span', () => {
+  const r = run(
+    'The Meridian Dam was completed in 1962 after six years of construction.',
+    ['The Meridian Dam was completed in 1975.']
+  );
+  const d = find(r, 'DATE', '1975');
+  assert.equal(d.rule, 'date_mismatch');
+  assert.equal(r.passage.slice(d.evidence.start, d.evidence.end), '1962');
+});
+
+test('score delta is null when either side has no atoms', () => {
+  const empty = run('The pump moved 5 liters.', []);
+  const full = run('The pump moved 5 liters.', ['The pump moved 5 liters.']);
+  assert.equal(diffAnalyses(empty, full).scoreDelta, null);
+  assert.equal(diffAnalyses(full, empty).scoreDelta, null);
+});
+
+test('escapeHtml escapes both quote styles and angle brackets', () => {
+  assert.equal(
+    escapeHtml('<x a="b\'c">&</x>'),
+    '&lt;x a=&quot;b&#39;c&quot;&gt;&amp;&lt;/x&gt;'
+  );
+});
+
+test('index.html carries a strict self-only CSP', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.match(html, /http-equiv="Content-Security-Policy"/);
+  assert.match(html, /default-src 'none'/);
+  assert.match(html, /script-src 'self'/);
+  assert.match(html, /connect-src 'none'/);
+  assert.doesNotMatch(html, /unsafe-inline/);
+});
+
+test('static server rejects malformed escapes and stays alive', async () => {
+  const server = spawn(process.execPath, [path.join(root, 'scripts', 'serve.mjs'), '--port', '0'], {
+    cwd: root,
+    stdio: ['ignore', 'pipe', 'pipe']
+  });
+  let output = '';
+  const port = await new Promise((resolvePort, reject) => {
+    const timer = setTimeout(() => reject(new Error(`server did not print its port: ${output}`)), 5000);
+    const onData = (chunk) => {
+      output += chunk.toString();
+      const match = output.match(/127\.0\.0\.1:(\d+)/);
+      if (match) {
+        clearTimeout(timer);
+        resolvePort(Number(match[1]));
+      }
+    };
+    server.stdout.on('data', onData);
+    server.stderr.on('data', onData);
+    server.once('error', reject);
+    server.once('exit', (code) => {
+      if (!/127\.0\.0\.1:\d+/.test(output)) reject(new Error(`server exited ${code}: ${output}`));
+    });
+  });
+
+  try {
+    const bad = await fetch(`http://127.0.0.1:${port}/%zz`);
+    assert.equal(bad.status, 400);
+    const good = await fetch(`http://127.0.0.1:${port}/index.html`);
+    assert.equal(good.status, 200);
+  } finally {
+    server.kill('SIGTERM');
+    await new Promise((resolveExit) => server.once('exit', resolveExit));
+  }
+});
+
+test('repository text files carry no em or en dashes', () => {
+  const binary = /\.(png|mp4|wav|pdf|ico|woff2?)$/i;
+  const files = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name === '.git' || entry.name === 'node_modules') continue;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (!binary.test(entry.name)) files.push(full);
+    }
+  };
+  walk(root);
+  const re = new RegExp('[' + String.fromCharCode(0x2013, 0x2014) + ']');
+  for (const file of files) {
+    assert.ok(!re.test(fs.readFileSync(file, 'utf8')), path.relative(root, file));
+  }
+});
+
+test('years glued inside unicode words are not date atoms', () => {
+  const atoms = atomizeClaim('É1962 et 1962É restent collés.', 0);
+  assert.equal(atoms.filter((a) => a.type === 'DATE').length, 0);
+  assert.equal(atomizeClaim('Ouvert en 1962.', 0).filter((a) => a.type === 'DATE').length, 1);
+});
+
+test('causal evidence does not match a content word inside a longer word', () => {
+  const r = run('The concatenation is associated with the process.', ['The cat causes failure.']);
+  const c = r.atoms.find((a) => a.type === 'CAUSAL');
+  assert.equal(c.verdict, VERDICT.UNVERIFIABLE);
+  assert.equal(c.rule, 'causal_no_basis');
+});
+
+test('a single-token entity after a leading determiner is still an entity', () => {
+  const entities = extractEntities('The Beatles released an album.');
+  assert.equal(entities.some((e) => e.text === 'Beatles'), true);
+});
+
+test('percentage points are not interchangeable with percent', () => {
+  const pp = extractNumbers('Rates rose 5 percentage points.')[0];
+  assert.equal(pp.unit, 'pp');
+  const r = run('Rates rose 5 percent this year.', ['Rates rose 5 percentage points this year.']);
+  const n = find(r, 'NUMBER', '5 percentage points');
+  assert.equal(n.verdict, VERDICT.UNSUPPORTED);
+  assert.equal(n.rule, 'number_unit_mismatch');
+});
+
+test('score wording means supported atoms, not merely matched spans', () => {
+  const r = run(DAM.passage, DAM.claims);
+  assert.match(r.scoreNote, /marked SUPPORTED/);
+  assert.doesNotMatch(r.scoreNote, /matched a passage span/);
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.doesNotMatch(html, /Percent of atoms that matched a passage span/);
+});
+
+test('claims with no checkable atoms are counted as unchecked', () => {
+  const r = run('The pump moved 5 liters.', ['The pump moved 5 liters.', 'It was a good outcome.']);
+  assert.equal(r.uncheckedClaims.length, 1);
+  assert.equal(r.uncheckedClaims[0].index, 1);
+  assert.equal(r.totalAtoms, 1);
 });

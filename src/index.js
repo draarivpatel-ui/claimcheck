@@ -1,4 +1,4 @@
-// ClaimCheck — offline deterministic claim verifier.
+// ClaimCheck - offline deterministic claim verifier.
 export { analyze } from './analyze.js';
 export { diffAnalyses, keyAtoms } from './diff.js';
 export {
@@ -10,5 +10,5 @@ export { VERDICT, RULES, JUDGES } from './rules.js';
 export { SAMPLES, REVISION_CLAIMS, sampleById } from './samples.js';
 export {
   splitSentences, extractNumbers, extractDates, sentenceAt, words, contentWords,
-  stem, escapeReg, normPhrase
+  stem, escapeReg, normPhrase, escapeHtml
 } from './text.js';

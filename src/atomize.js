@@ -1,4 +1,4 @@
-// atomize.js — split a claim into checkable atoms.
+// atomize.js - split a claim into checkable atoms.
 //
 // An atom is the smallest piece of a claim a deterministic rule can judge:
 // a number, a date, a named entity, or a causal assertion. Atomization is
@@ -109,28 +109,35 @@ export function extractEntities(text) {
   ENTITY_RE.lastIndex = 0;
   let m;
   while ((m = ENTITY_RE.exec(src))) {
-    let tokens = m[0].split(/\s+/).filter(Boolean);
-    let cursor = m.index;
-    while (tokens.length && LEAD_DETERMINERS.has(tokens[0].toLowerCase())) {
-      cursor += tokens[0].length + 1;
-      tokens = tokens.slice(1);
+    const matchEnd = m.index + m[0].length;
+    let relativeStart = 0;
+    const stripLeading = () => {
+      const part = m[0].slice(relativeStart);
+      const lead = /^(\S+)(\s*)/.exec(part);
+      if (!lead) return false;
+      relativeStart += lead[1].length + lead[2].length;
+      return true;
+    };
+    let tokens = m[0].slice(relativeStart).split(/\s+/).filter(Boolean);
+    while (tokens.length && LEAD_DETERMINERS.has(tokens[0].toLowerCase()) && stripLeading()) {
+      tokens = m[0].slice(relativeStart).split(/\s+/).filter(Boolean);
     }
-    while (tokens.length && MONTHS.has(tokens[0].toLowerCase())) {
-      cursor += tokens[0].length + 1;
-      tokens = tokens.slice(1);
+    while (tokens.length && MONTHS.has(tokens[0].toLowerCase()) && stripLeading()) {
+      tokens = m[0].slice(relativeStart).split(/\s+/).filter(Boolean);
     }
     if (!tokens.length) continue;
-    const value = tokens.join(' ');
+    const start = m.index + relativeStart;
+    const value = src.slice(start, matchEnd);
     if (/^\d+$/.test(value.replace(/\s+/g, ''))) continue;
-    const atStart = src.slice(0, m.index).trim().length === 0;
+    const atStart = src.slice(0, start).trim().length === 0;
     if (tokens.length === 1 && atStart) continue;
     if (tokens.length === 1 && STOPWORDS.has(value.toLowerCase())) continue;
     out.push({
       text: value,
-      start: cursor,
-      end: cursor + value.length,
+      start,
+      end: matchEnd,
       norm: normalizeEntity(value),
-      tokens: value.split(/\s+/)
+      tokens
     });
   }
   return out;
@@ -187,9 +194,10 @@ export function atomizeClaim(claim, claimIndex = 0) {
       end: n.end,
       value: n.value,
       abs: n.abs,
+      absKey: n.absKey,
       unit: n.unit,
       anchor,
-      norm: `number:${n.abs}:${n.unit}`
+      norm: `number:${n.absKey ?? n.abs}:${n.unit}`
     });
   }
 
@@ -261,7 +269,7 @@ export function orderBounds(claim, dateAtoms) {
   return bounds;
 }
 
-// Split a claim list. Accepts newline bullets, numbered lists, or semicolons.
+// Split a claim list. Accepts newline bullets or numbered lists.
 export function splitClaims(input) {
   const src = String(input ?? '');
   return src

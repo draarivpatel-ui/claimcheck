@@ -1,4 +1,4 @@
-// samples.js — three synthetic passages. None of these describe real studies,
+// samples.js - three synthetic passages. None of these describe real studies,
 // dams, or trials. They exist to exercise every rule branch, including the ones
 // that produce UNSUPPORTED verdicts.
 

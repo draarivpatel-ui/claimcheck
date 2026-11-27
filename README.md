@@ -3,13 +3,13 @@
 **An offline, deterministic claim verifier for study notes and article drafts.**
 
 Paste a passage, paste the bullets you wrote from it. ClaimCheck splits each bullet
-into checkable atoms — a number, a date, a named entity, a causal assertion — then
+into checkable atoms - a number, a date, a named entity, a causal assertion - then
 walks the passage and marks every atom **SUPPORTED**, **UNSUPPORTED** or
 **UNVERIFIABLE-IN-TEXT**, with the exact character span, the rule that fired, and a
 one-line fix.
 
 No network. No model. No API keys. No dependencies. The whole thing is static files
-and about 1,000 lines of plain JavaScript.
+and about 1,300 lines of plain JavaScript.
 
 ```
 Passage  →  atomize(claim)  →  rule per atom  →  verdict + span + rule + fix
@@ -19,7 +19,7 @@ Live demo: <https://aariv.me/claimcheck/>
 
 ## Why deterministic
 
-Every other "check my notes" tool asks a language model. A model can hallucinate a
+Many "check my notes" tools ask a language model. A model can hallucinate a
 supporting span, change its answer between runs, and cannot tell you *why* it said
 SUPPORTED. ClaimCheck is the opposite: the same input always produces the same table,
 every verdict names the rule that produced it, and the exact span is printed so you
@@ -37,7 +37,7 @@ Requires Node 22+ (only for the local server and tests; the app itself is browse
 
 ```sh
 node scripts/serve.mjs        # prints a 127.0.0.1 URL
-node --test tests/*.test.mjs  # 53 tests
+node --test tests/*.test.mjs  # 71 tests
 ```
 
 Or open `index.html` through any static server. Three synthetic samples are built in.
@@ -80,19 +80,19 @@ unverifiable, not false.
 
 ### Atomization, concretely
 
-- **NUMBER** — `\d` runs with optional thousands separators, decimals, and a unit
-  (`%`, `percent`, `million`, `billion`, `thousand`). Years are excluded. Values are
+- **NUMBER** - `\d` runs with optional thousands separators, decimals, and a unit
+  (`%`, `percent`, `percentage points`, `million`, `billion`, `thousand`, `x`). Years are excluded. Values are
   compared numerically, so `1.2 million` matches `1,200,000`. The **anchor** is the
   nearest content word before the figure ("9 **gates**" → `gates`), stemmed so
   `gate`/`gates` match.
-- **DATE** — four-digit years from 1000 to 2099, extracted before numbers so a year is
+- **DATE** - four-digit years from 1000 to 2099, extracted before numbers so a year is
   never double-counted. Ordering cues (`before`, `after`, `since`, `until`, `by`,
   `prior to`, `following`, `between … and`) become lower/upper bounds, and an empty
   window is reported as a conflict.
-- **ENTITY** — runs of capitalized words with a leading determiner and months
+- **ENTITY** - runs of capitalized words with a leading determiner and months
   stripped. A lone capitalized word at the start of a claim is treated as sentence
   casing, not a name.
-- **CAUSAL** — a fixed list of cue phrases (`causes`, `leads to`, `due to`, `drives`,
+- **CAUSAL** - a fixed list of cue phrases (`causes`, `leads to`, `due to`, `drives`,
   `shortens`, `raises`, `because`, …). Each cue becomes one causal atom.
 
 ## The score is rule coverage, not truth
@@ -101,12 +101,12 @@ unverifiable, not false.
 score = round(100 × SUPPORTED atoms / all atoms)
 ```
 
-It is the share of atoms the rules could place against a span. It is **not** a
+It is the share of atoms the rules marked SUPPORTED. It is **not** a
 probability that the claim is correct, and the UI says so next to the number. A
 perfect score means the draft is *traceable to the passage*, not that the passage is
 right. A low score usually means the claim moved away from the source wording.
 
-Empty input produces a null score, not 0 % — nothing was checked.
+Empty input produces a null score, not 0 % - nothing was checked.
 
 ## Second reader
 
@@ -115,7 +115,7 @@ then diffs the two reports. Atoms pair by (bullet position, atom type, order of 
 type inside the bullet), so a reworded bullet lines up with its earlier self and a
 verdict change is visible: `SUPPORTED → UNSUPPORTED`, `+15 pts`, and so on.
 
-Reordering whole bullets reads as changed claims — a real limit of positional pairing.
+Reordering whole bullets reads as changed claims - a real limit of positional pairing.
 
 ## Honest limits
 
@@ -145,7 +145,7 @@ Reordering whole bullets reads as changed claims — a real limit of positional 
 
 ## Samples
 
-All three passages ship with the app and are synthetic — no real dam, study, trial, or
+All three passages ship with the app and are synthetic - no real dam, study, trial, or
 dataset is described.
 
 | Sample | Exercises |
@@ -166,7 +166,7 @@ src/analyze.js        orchestration, score, passage marks
 src/diff.js           second-reader comparison
 src/samples.js        three synthetic samples + a revision
 src/text.js           offsets, numbers, dates, sentence splitting
-tests/                53 node:test cases
+tests/                71 node:test cases
 scripts/serve.mjs     dependency-free static server
 scripts/screenshots.mjs  three 1440x900 headless captures
 video/                narration, steps, demo.mp4
@@ -176,7 +176,7 @@ video/                narration, steps, demo.mp4
 
 The code, tests, sample passages, README, and demo narration were produced with AI
 assistance (Claude Code) and reviewed by the entrant. **The application itself uses no
-AI model at runtime** — every verdict comes from the deterministic functions in
+AI model at runtime** - every verdict comes from the deterministic functions in
 `src/rules.js`.
 
 ## License

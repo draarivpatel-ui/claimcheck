@@ -15,21 +15,21 @@ and needs a network call I may not have in a lecture hall.
 
 ClaimCheck is the tool I wanted: paste the passage and the bullets, get a table that
 says, for every atom, whether the passage supports it, contradicts it, or never
-mentions it — with the exact span and the rule that fired.
+mentions it - with the exact span and the rule that fired.
 
 ## What it does
 
 1. **Atomizes every claim** into checkable pieces: numbers, dates, named entities,
-   and causal assertions. A bullet with no atoms is reported as unchecked rather than
+   and causal assertions. A bullet with no atoms is counted as unchecked rather than
    silently passed.
 2. **Walks the passage** for each atom and returns one of three verdicts:
-   - `SUPPORTED` — a passage span agrees
-   - `UNSUPPORTED` — a passage span disagrees
-   - `UNVERIFIABLE-IN-TEXT` — no span can be found (silence is not disproof)
+   - `SUPPORTED` - a passage span agrees
+   - `UNSUPPORTED` - a passage span disagrees
+   - `UNVERIFIABLE-IN-TEXT` - no span can be found (silence is not disproof)
 3. **Shows the evidence**: the passage quote, the character span in both the claim and
    the passage, the rule id, and a one-line fix.
-4. **Scores the draft** with an explicitly labeled **rule-coverage score** — the share
-   of atoms that matched a span. The UI states, next to the number, that this is not a
+4. **Scores the draft** with an explicitly labeled **rule-coverage score** - the share
+   of atoms the rules marked SUPPORTED. The UI states, next to the number, that this is not a
    truth score.
 5. **Second reader mode**: paste a revision, and it re-runs the pass and diffs the
    verdicts (`SUPPORTED → UNSUPPORTED`, score delta, added/removed atoms).
@@ -52,7 +52,7 @@ but the passage only says "associated with" or "tends to") and `hedge_weakens_ca
 - **Zero dependencies.** Plain ES modules, no bundler, no framework, no fonts, no
   analytics. The same `src/` modules run in the browser and under `node --test`.
 - **Deterministic by construction.** No random, no clock, no network. The same input
-  always produces the same table — which is what makes the test suite meaningful.
+  always produces the same table - which is what makes the test suite meaningful.
 - **Offsets everywhere.** Atomization returns `{start, end}` into the original claim
   and the rules return evidence spans into the passage, so the UI can highlight the
   exact text and the tests can assert `claim.slice(span) === atom.text`.
@@ -63,8 +63,8 @@ but the passage only says "associated with" or "tends to") and `hedge_weakens_ca
 ## Challenges
 
 - **Atomization without a parser.** Numbers, dates, entities and causal cues compete
-  for the same characters. The fix was a strict precedence — dates before numbers,
-  entities before causal cues, no overlapping atoms — plus tests that slice every span
+  for the same characters. The fix was a strict precedence - dates before numbers,
+  entities before causal cues, no overlapping atoms - plus tests that slice every span
   back out of the source string.
 - **Making "silence" honest.** Early versions marked a missing entity as unsupported.
   That is wrong: absence of a name is not evidence against the claim. Splitting
@@ -72,7 +72,7 @@ but the passage only says "associated with" or "tends to") and `hedge_weakens_ca
   UI's disclaimer necessary.
 - **Diffing revisions.** Matching atoms by text makes any edit look like a delete plus
   an add. Pairing by (bullet position, type, order) keeps a reworded bullet aligned
-  with its predecessor, at the cost of misreading reordered bullets — a limit written
+  with its predecessor, at the cost of misreading reordered bullets - a limit written
   into the README.
 - **Hedges fight causal verbs.** "The treatment may shorten recovery" contains both a
   hedge and a causal verb. The source is weaker than the claim, so hedge detection runs
@@ -80,14 +80,14 @@ but the passage only says "associated with" or "tends to") and `hedge_weakens_ca
 
 ## Accomplishments
 
-- 53 deterministic tests covering every rule's positive, negative and border cases,
+- 71 deterministic tests covering every rule's positive, negative and border cases,
   span offsets, hedge and causation detection, revision diffs, score math, and
   malformed input.
 - A three-sample demo where every verdict is auditable by hand.
 - A score that resists being read as truthiness: it is labeled as coverage, defined
   precisely, and paired with the honest limits in the Rulebook tab.
-- No runtime network requests at all — verified in the browser devtools during the
-  demo recording.
+- No runtime network requests in the application code; the strict CSP also sets
+  `connect-src 'none'`.
 
 ## What I learned
 

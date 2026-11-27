@@ -1,10 +1,10 @@
-// diff.js — second-reader comparison between two analysis reports.
+// diff.js - second-reader comparison between two analysis reports.
 //
 // Atoms are paired across revisions by (claim position, atom type, order of
 // that type inside the claim). That keeps a reworded bullet aligned with its
 // predecessor so verdict changes are visible, instead of every edit looking
 // like a delete plus an add. Reordering whole bullets will therefore look like
-// changed claims — a stated limit, not a hidden one.
+// changed claims - a stated limit, not a hidden one.
 
 export function keyAtoms(atoms) {
   const seen = new Map();
@@ -65,11 +65,14 @@ export function diffAnalyses(previous, next) {
   const order = { changed: 0, removed: 1, added: 2, same: 3 };
   rows.sort((a, b) => order[a.status] - order[b.status]);
 
+  const scoreBefore = previous?.score ?? null;
+  const scoreAfter = next?.score ?? null;
+
   return {
     rows,
     summary,
-    scoreBefore: previous?.score ?? null,
-    scoreAfter: next?.score ?? null,
-    scoreDelta: (next?.score ?? 0) - (previous?.score ?? 0)
+    scoreBefore,
+    scoreAfter,
+    scoreDelta: scoreBefore === null || scoreAfter === null ? null : scoreAfter - scoreBefore
   };
 }

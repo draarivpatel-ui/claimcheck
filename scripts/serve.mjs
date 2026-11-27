@@ -2,11 +2,11 @@
 // No dependencies, no directory listing, no traversal outside the repo root.
 
 import { createServer } from 'node:http';
-import { createReadStream, statSync } from 'node:fs';
+import { createReadStream, realpathSync, statSync } from 'node:fs';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const root = realpathSync(resolve(fileURLToPath(new URL('..', import.meta.url))));
 const argPort = process.argv.indexOf('--port');
 const port = argPort > -1 ? Number(process.argv[argPort + 1]) : Number(process.env.PORT || 0);
 
@@ -26,7 +26,13 @@ const TYPES = {
 };
 
 const server = createServer((req, res) => {
-  const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
+  let urlPath;
+  try {
+    urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
+  } catch {
+    res.writeHead(400).end('bad request');
+    return;
+  }
   let rel = normalize(urlPath).replace(/^([/\\])+/, '');
   if (rel === '' || rel === '.') rel = 'index.html';
   const file = join(root, rel);
@@ -37,6 +43,11 @@ const server = createServer((req, res) => {
   let target = file;
   try {
     if (statSync(target).isDirectory()) target = join(target, 'index.html');
+    target = realpathSync(target);
+    if (!target.startsWith(root + sep) && target !== root) {
+      res.writeHead(403).end('forbidden');
+      return;
+    }
   } catch {
     res.writeHead(404).end('not found');
     return;

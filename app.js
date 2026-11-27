@@ -1,4 +1,4 @@
-// app.js — ClaimCheck UI. Reads the same src/ modules the tests exercise.
+// app.js - ClaimCheck UI. Reads the same src/ modules the tests exercise.
 
 import { analyze } from './src/index.js';
 import { diffAnalyses } from './src/diff.js';
@@ -63,11 +63,13 @@ function runAnalysis({ quiet = false } = {}) {
 
 function renderReport(report) {
   const { score, counts, totalAtoms } = report;
-  els.scoreValue.textContent = score === null ? '–' : String(score);
+  els.scoreValue.textContent = score === null ? '-' : String(score);
   els.scorePct.style.visibility = score === null ? 'hidden' : 'visible';
+  const unchecked = report.uncheckedClaims?.length ?? 0;
   els.scoreFrac.textContent = totalAtoms
-    ? `${counts[VERDICT.SUPPORTED]} of ${totalAtoms} atoms matched a passage span`
-    : 'No atoms found — add a number, date, name or causal verb';
+    ? `${counts[VERDICT.SUPPORTED]} of ${totalAtoms} atoms were supported by the passage` +
+      (unchecked ? `; ${unchecked} claim${unchecked === 1 ? '' : 's'} had no checkable atoms` : '')
+    : 'No atoms found - add a number, date, name or causal verb';
   els.scoreBar.style.width = `${score ?? 0}%`;
   els.scoreNote.textContent = report.scoreNote;
 
@@ -90,15 +92,15 @@ function renderAtoms(report) {
   }
   els.atomBody.innerHTML = report.atoms.map((atom) => {
     const span = atom.evidence
-      ? `passage ${atom.evidence.start}–${atom.evidence.end} · claim ${atom.start}–${atom.end}`
-      : `no passage span · claim ${atom.start}–${atom.end}`;
+      ? `passage ${atom.evidence.start}-${atom.evidence.end} · claim ${atom.start}-${atom.end}`
+      : `no passage span · claim ${atom.start}-${atom.end}`;
     return `<tr>
       <td><span class="atom-text">${escapeHtml(atom.text)}</span>
           <span class="atom-claim">claim ${atom.claimIndex + 1}</span></td>
       <td><span class="type-chip">${atom.type}</span></td>
       <td>${verdictBadge(atom.verdict)}</td>
       <td><span class="rule-id">${escapeHtml(atom.rule)}</span></td>
-      <td><span class="quote">${atom.quote ? `“${escapeHtml(atom.quote)}”` : '—'}</span>
+      <td><span class="quote">${atom.quote ? `“${escapeHtml(atom.quote)}”` : '-'}</span>
           <span class="span">${span}</span></td>
       <td><span class="fix">${escapeHtml(atom.fix)}</span></td>
     </tr>`;
@@ -149,10 +151,10 @@ function compareRevisions() {
 function renderDiff(diff) {
   const { summary } = diff;
   const delta = diff.scoreDelta;
-  const deltaClass = delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat';
-  const deltaText = delta === 0 ? '±0' : delta > 0 ? `+${delta}` : `${delta}`;
-  const before = diff.scoreBefore === null ? '–' : `${diff.scoreBefore}%`;
-  const after = diff.scoreAfter === null ? '–' : `${diff.scoreAfter}%`;
+  const deltaClass = delta === null ? 'flat' : delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat';
+  const deltaText = delta === null ? 'n/a' : delta === 0 ? '±0' : delta > 0 ? `+${delta}` : `${delta}`;
+  const before = diff.scoreBefore === null ? '-' : `${diff.scoreBefore}%`;
+  const after = diff.scoreAfter === null ? '-' : `${diff.scoreAfter}%`;
 
   els.diffSummary.innerHTML = `
     <div class="diff-headline">

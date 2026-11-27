@@ -1,4 +1,4 @@
-// analyze.js — orchestrate atomization and rules into one report.
+// analyze.js - orchestrate atomization and rules into one report.
 
 import { atomizeClaim, extractEntities, orderBounds, splitClaims } from './atomize.js';
 import { JUDGES, RULES, VERDICT } from './rules.js';
@@ -106,6 +106,7 @@ export function analyze({ passage = '', claims = [] } = {}) {
 
   const total = atoms.length;
   const score = total === 0 ? null : Math.round((counts[VERDICT.SUPPORTED] / total) * 100);
+  const uncheckedClaims = claimSummaries.filter((claim) => claim.atomCount === 0);
 
   const rulesSeen = [...new Set(atoms.map((a) => a.rule))]
     .map((id) => RULES.find((r) => r.id === id) ?? { id, family: 'Other', fires: '' });
@@ -115,12 +116,13 @@ export function analyze({ passage = '', claims = [] } = {}) {
     claims: claimList,
     atoms,
     claimSummaries,
+    uncheckedClaims,
     counts,
     totalAtoms: total,
     score,
     scoreLabel: 'rule-coverage score',
     scoreNote:
-      'Percent of atoms that matched a passage span. This is rule coverage, not truth: ' +
+      'Percent of atoms the rules marked SUPPORTED. This is rule coverage, not truth: ' +
       'ClaimCheck never checks the passage against the world.',
     rulesSeen,
     passageMarks: passageMarks(atoms, passageText)
