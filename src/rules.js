@@ -7,7 +7,7 @@
 
 import {
   contentWords, extractNumbers, extractYearsIn, sentenceAt, sentencesWithRoot,
-  escapeReg, stem, words
+  escapeReg, normPhrase, stem, words
 } from './text.js';
 import { correlationHits, findCausalCues, hedgeHits, orderBounds } from './atomize.js';
 
@@ -48,8 +48,10 @@ export const RULES = [
     fires: 'The claim asserts cause but the passage only reports association.' },
   { id: 'hedge_weakens_causal', family: 'Causal language', verdict: VERDICT.UNSUPPORTED,
     fires: 'The passage hedges (may, suggests, preliminary) while the claim is flat.' },
+  { id: 'causal_direction_mismatch', family: 'Causal language', verdict: VERDICT.UNSUPPORTED,
+    fires: 'The passage reverses the cause and effect asserted in the claim.' },
   { id: 'causal_unclear', family: 'Causal language', verdict: VERDICT.UNVERIFIABLE,
-    fires: 'A matching passage sentence exists but carries no causal or correlational cue.' },
+    fires: 'A matching passage sentence exists but the causal cue or direction cannot be verified.' },
   { id: 'causal_no_basis', family: 'Causal language', verdict: VERDICT.UNVERIFIABLE,
     fires: 'No passage sentence shares enough wording to judge the causal claim.' }
 ];
@@ -78,6 +80,48 @@ function bestSentenceFor(claimText, sentences) {
 function entityRanges(passage, entity) {
   const re = new RegExp(`(?<![\\p{L}])${escapeReg(entity).replace(/\s+/g, '\\s+')}(?![\\p{L}])`, 'giu');
   return [...passage.matchAll(re)].map((m) => ({ start: m.index, end: m.index + m[0].length, text: m[0] }));
+}
+
+const NONDIRECTIONAL_CAUSAL_CUES = new Set([
+  'as a result', 'due to', 'because of', 'because', 'therefore', 'thus', 'hence',
+  'consequently', 'driven by'
+]);
+
+function stemmedContent(text) {
+  return new Set(contentWords(text).map(stem));
+}
+
+function overlapCount(a, b) {
+  let count = 0;
+  for (const word of a) if (b.has(word)) count += 1;
+  return count;
+}
+
+function causalFrame(text, cue) {
+  return {
+    before: stemmedContent(text.slice(0, cue.start)),
+    after: stemmedContent(text.slice(cue.end))
+  };
+}
+
+function causalDirection(atom, claimText, sentence, passageCue) {
+  if (normPhrase(claimText) === normPhrase(sentence.text)) return 'match';
+  const claimCue = (atom.cue ?? atom.text).toLowerCase();
+  const evidenceCue = passageCue.text.toLowerCase();
+  if (NONDIRECTIONAL_CAUSAL_CUES.has(claimCue) || NONDIRECTIONAL_CAUSAL_CUES.has(evidenceCue)) {
+    return 'unclear';
+  }
+  const claimFrame = causalFrame(claimText, atom);
+  const passageFrame = causalFrame(sentence.text, passageCue);
+  const forwardBefore = overlapCount(claimFrame.before, passageFrame.before);
+  const forwardAfter = overlapCount(claimFrame.after, passageFrame.after);
+  const reverseBefore = overlapCount(claimFrame.before, passageFrame.after);
+  const reverseAfter = overlapCount(claimFrame.after, passageFrame.before);
+  const forward = forwardBefore > 0 && forwardAfter > 0;
+  const reversed = reverseBefore > 0 && reverseAfter > 0;
+  if (forward && !reversed) return 'match';
+  if (reversed && !forward) return 'reversed';
+  return 'unclear';
 }
 
 export function judgeNumber(atom, ctx) {
@@ -227,6 +271,7 @@ export function judgeCausal(atom, ctx) {
   const evidence = { start: sentence.start, end: sentence.end };
   const corr = correlationHits(sentence.text);
   const hedges = hedgeHits(sentence.text);
+  const claimHedges = hedgeHits(claimText);
   const causal = findCausalCues(sentence.text);
   if (corr.length && !causal.length) {
     return {
@@ -235,7 +280,7 @@ export function judgeCausal(atom, ctx) {
       fix: `Passage says "${corr[0].text}" only; replace "${atom.text}" with "is associated with".`
     };
   }
-  if (hedges.length) {
+  if (hedges.length && !claimHedges.length) {
     return {
       verdict: VERDICT.UNSUPPORTED, rule: 'hedge_weakens_causal', quote: sentence.text,
       evidence,
@@ -243,9 +288,24 @@ export function judgeCausal(atom, ctx) {
     };
   }
   if (causal.length) {
+    const passageCue = causal.find((cue) => cue.text.toLowerCase() === atom.cue) ?? causal[0];
+    const direction = causalDirection(atom, claimText, sentence, passageCue);
+    if (direction === 'reversed') {
+      return {
+        verdict: VERDICT.UNSUPPORTED, rule: 'causal_direction_mismatch', quote: sentence.text,
+        evidence,
+        fix: 'Passage reverses the cause and effect in this claim; check the direction.'
+      };
+    }
+    if (direction === 'match') {
+      return {
+        verdict: VERDICT.SUPPORTED, rule: 'causal_supported', quote: sentence.text,
+        evidence, fix: 'Passage makes the same causal move; quote it directly.'
+      };
+    }
     return {
-      verdict: VERDICT.SUPPORTED, rule: 'causal_supported', quote: sentence.text,
-      evidence, fix: 'Passage makes the same causal move; quote it directly.'
+      verdict: VERDICT.UNVERIFIABLE, rule: 'causal_unclear', quote: sentence.text,
+      evidence, fix: 'Passage has causal language, but the same cause and effect sides are not verified.'
     };
   }
   return {

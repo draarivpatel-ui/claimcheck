@@ -250,6 +250,11 @@ test('a coherent window (between 2016 and 2019) raises no conflict', () => {
   assert.equal(verdictOf(r, 'DATE', '2019'), VERDICT.SUPPORTED);
 });
 
+test('a same-year since/until window is not impossible at year granularity', () => {
+  const r = run('The site operated during 2015.', ['The site operated since 2015 until 2015.']);
+  assert.equal(r.atoms.some((a) => a.rule === 'date_order_conflict'), false);
+});
+
 // ------------------------------------------------------------------ entities
 
 test('entity_mention: SUPPORTED with the exact evidence span', () => {
@@ -307,6 +312,41 @@ test('causal_supported: the passage makes the same causal move', () => {
   const c = r.atoms.find((a) => a.type === 'CAUSAL');
   assert.equal(c.verdict, VERDICT.SUPPORTED);
   assert.equal(c.rule, 'causal_supported');
+});
+
+test('base-form causal verbs become checkable atoms', () => {
+  const atoms = atomizeClaim('The treatment may shorten recovery.', 0);
+  assert.equal(atoms.some((a) => a.type === 'CAUSAL' && a.text === 'shorten'), true);
+});
+
+test('identically hedged causal wording is not a flat-claim contradiction', () => {
+  const text = 'The treatment may shorten recovery in some cases.';
+  const r = run(text, [text]);
+  const c = r.atoms.find((a) => a.type === 'CAUSAL');
+  assert.ok(c);
+  assert.equal(c.verdict, VERDICT.SUPPORTED);
+  assert.equal(c.rule, 'causal_supported');
+});
+
+test('a causal paraphrase with matching sides is supported', () => {
+  const r = run('The treatment shortens recovery time.', ['The treatment shortens recovery.']);
+  const c = r.atoms.find((a) => a.type === 'CAUSAL');
+  assert.equal(c.verdict, VERDICT.SUPPORTED);
+  assert.equal(c.rule, 'causal_supported');
+});
+
+test('reversed causal direction is unsupported', () => {
+  const r = run('Rain causes flooding.', ['Flooding causes rain.']);
+  const c = r.atoms.find((a) => a.type === 'CAUSAL');
+  assert.equal(c.verdict, VERDICT.UNSUPPORTED);
+  assert.equal(c.rule, 'causal_direction_mismatch');
+});
+
+test('unverified causal direction remains unverifiable', () => {
+  const r = run('Rain causes flooding.', ['Precipitation causes flooding.']);
+  const c = r.atoms.find((a) => a.type === 'CAUSAL');
+  assert.equal(c.verdict, VERDICT.UNVERIFIABLE);
+  assert.equal(c.rule, 'causal_unclear');
 });
 
 test('causal_unclear: matching sentence with no causal or correlational cue', () => {

@@ -80,7 +80,7 @@ but the passage only says "associated with" or "tends to") and `hedge_weakens_ca
 
 ## Accomplishments
 
-- 71 deterministic tests covering every rule's positive, negative and border cases,
+- 81 deterministic tests covering every rule's positive, negative and border cases,
   span offsets, hedge and causation detection, revision diffs, score math, and
   malformed input.
 - A three-sample demo where every verdict is auditable by hand.

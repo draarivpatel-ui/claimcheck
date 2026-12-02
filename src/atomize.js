@@ -17,12 +17,14 @@ export const CAUSAL_CUES = [
   'results in', 'resulted in', 'result in',
   'as a result', 'due to', 'because of', 'because',
   'therefore', 'thus', 'hence', 'consequently',
-  'causes', 'caused', 'cause', 'drives', 'drove', 'driven by',
-  'fuels', 'fueled', 'fuelled', 'produces', 'produced',
-  'triggers', 'triggered', 'shortens', 'shortened', 'lowers', 'lowered',
-  'raises', 'raised', 'raise', 'reduces', 'reduced', 'improves', 'improved',
-  'boosts', 'boosted', 'increases', 'increased', 'decreases', 'decreased',
-  'promotes', 'promoted', 'prevents', 'prevented', 'enables', 'enabled'
+  'causes', 'caused', 'cause', 'drives', 'drove', 'drive', 'driven by',
+  'fuels', 'fueled', 'fuelled', 'fuel', 'produces', 'produced', 'produce',
+  'triggers', 'triggered', 'trigger', 'shortens', 'shortened', 'shorten',
+  'lowers', 'lowered', 'lower', 'raises', 'raised', 'raise',
+  'reduces', 'reduced', 'reduce', 'improves', 'improved', 'improve',
+  'boosts', 'boosted', 'boost', 'increases', 'increased', 'increase',
+  'decreases', 'decreased', 'decrease', 'promotes', 'promoted', 'promote',
+  'prevents', 'prevented', 'prevent', 'enables', 'enabled', 'enable'
 ];
 
 // Words that add a temporal boundary around a date atom.

@@ -18,7 +18,7 @@ function orderConflictMap(claimAtoms) {
   const conflicts = new Map();
   for (const lo of lower) {
     for (const up of upper) {
-      if (lo.date.value >= up.date.value) {
+      if (lo.date.value > up.date.value) {
         const note = `${lo.cue} ${lo.date.value} ... ${up.cue} ${up.date.value}`;
         conflicts.set(lo.date.id, note);
         conflicts.set(up.date.id, note);

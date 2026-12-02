@@ -37,7 +37,7 @@ Requires Node 22+ (only for the local server and tests; the app itself is browse
 
 ```sh
 node scripts/serve.mjs        # prints a 127.0.0.1 URL
-node --test tests/*.test.mjs  # 71 tests
+node --test tests/*.test.mjs  # 81 tests
 ```
 
 Or open `index.html` through any static server. Three synthetic samples are built in.
@@ -75,7 +75,8 @@ unverifiable, not false.
 | `causal_supported` | Causal language | SUPPORTED | The passage makes the same causal move the claim makes |
 | `correlation_as_causation` | Causal language | UNSUPPORTED | The claim asserts cause but the passage only reports association |
 | `hedge_weakens_causal` | Causal language | UNSUPPORTED | The passage hedges (`may`, `suggests`, `preliminary`) while the claim is flat |
-| `causal_unclear` | Causal language | UNVERIFIABLE | A matching passage sentence exists but carries no causal or correlational cue |
+| `causal_direction_mismatch` | Causal language | UNSUPPORTED | The passage reverses the cause and effect asserted in the claim |
+| `causal_unclear` | Causal language | UNVERIFIABLE | A matching passage sentence exists but the causal cue or direction cannot be verified |
 | `causal_no_basis` | Causal language | UNVERIFIABLE | No passage sentence shares enough wording to judge the causal claim |
 
 ### Atomization, concretely
@@ -87,8 +88,9 @@ unverifiable, not false.
   `gate`/`gates` match.
 - **DATE** - four-digit years from 1000 to 2099, extracted before numbers so a year is
   never double-counted. Ordering cues (`before`, `after`, `since`, `until`, `by`,
-  `prior to`, `following`, `between … and`) become lower/upper bounds, and an empty
-  window is reported as a conflict.
+  `prior to`, `following`, `between … and`) become lower/upper bounds, and a strictly
+  reversed window is reported as a conflict. Equal years are not called impossible at
+  year-only granularity.
 - **ENTITY** - runs of capitalized words with a leading determiner and months
   stripped. A lone capitalized word at the start of a claim is treated as sentence
   casing, not a name.
@@ -128,7 +130,10 @@ Reordering whole bullets reads as changed claims - a real limit of positional pa
 - **Atomization is shallow.** Pronouns, implicit entities, spelled-out numbers
   (`two days`), and rewritten units are missed.
 - **Hedges are sentence-level.** One `may` anywhere in the matched sentence weakens a
-  causal atom for the whole sentence.
+  flat causal claim for the whole sentence.
+- **Causal direction is lexical.** For verb-like cues, content words on both sides of
+  the cue are compared. Reversed sides are contradictions; unclear or non-directional
+  constructions are unverifiable rather than supported.
 - **Anchor selection is positional.** The word before the figure is the anchor; a
   claim that says "recovery shortened by 2 days" looks for `shortened`, not `recovery`
   (`number_without_figure` when the verb appears, `anchor_absent` when it does not).
@@ -166,7 +171,7 @@ src/analyze.js        orchestration, score, passage marks
 src/diff.js           second-reader comparison
 src/samples.js        three synthetic samples + a revision
 src/text.js           offsets, numbers, dates, sentence splitting
-tests/                71 node:test cases
+tests/                81 node:test cases
 scripts/serve.mjs     dependency-free static server
 scripts/screenshots.mjs  three 1440x900 headless captures
 video/                narration, steps, demo.mp4
