@@ -22,6 +22,46 @@ const DAM = SAMPLES.find((s) => s.id === 'dam');
 const HEAT = SAMPLES.find((s) => s.id === 'heat');
 const HOLLIS = SAMPLES.find((s) => s.id === 'hollis');
 
+test('Second Reader invalidates the baseline after a passage-only edit', async (t) => {
+  const originalDocument = globalThis.document;
+  const originalLocation = globalThis.location;
+  t.after(() => {
+    if (originalDocument === undefined) delete globalThis.document;
+    else globalThis.document = originalDocument;
+    if (originalLocation === undefined) delete globalThis.location;
+    else globalThis.location = originalLocation;
+  });
+  const elements = new Map();
+  globalThis.document = {
+    querySelector(selector) {
+      if (!elements.has(selector)) elements.set(selector, {
+        value: '', innerHTML: '', textContent: '', style: {}, listeners: {},
+        querySelectorAll: () => [],
+        addEventListener(type, callback) { this.listeners[type] = callback; }
+      });
+      return elements.get(selector);
+    },
+    querySelectorAll: () => [],
+    addEventListener() {}
+  };
+  globalThis.location = { search: '' };
+  await import('../app.js?baseline-regression');
+  elements.get('#passage').value = 'The pump moved 5 liters.';
+  elements.get('#claims').value = 'The pump moved 5 liters.';
+  elements.get('#revision').value = 'The pump moved 5 liters.';
+  elements.get('#analyze').listeners.click();
+  elements.get('#compare').listeners.click();
+  assert.match(elements.get('#diff-summary').innerHTML, /±0/);
+  elements.get('#passage').value = 'The pump moved 9 liters.';
+  elements.get('#compare').listeners.click();
+  assert.doesNotMatch(elements.get('#diff-summary').innerHTML, /diff-headline/);
+  assert.match(elements.get('#diff-summary').innerHTML, /passage changed/i);
+  assert.equal(elements.get('#diff-rows').innerHTML, '');
+  elements.get('#analyze').listeners.click();
+  elements.get('#compare').listeners.click();
+  assert.match(elements.get('#diff-summary').innerHTML, /±0/);
+});
+
 // ---------------------------------------------------------------- atomization
 
 test('years become DATE atoms and are not double-counted as NUMBER atoms', () => {
@@ -38,6 +78,34 @@ test('numeric atoms carry value, absolute value, and unit', () => {
   assert.equal(n.value, 1.2);
   assert.equal(n.abs, 1.2e6);
   assert.equal(n.unit, 'plain');
+});
+
+test('percent symbols keep their unit at punctuation and end of input', () => {
+  for (const text of ['12%', '12%.', '12%, then', '12% of output', '12 %']) {
+    const n = extractNumbers(text)[0];
+    assert.equal(n.unit, 'pct', text);
+    assert.equal(text.slice(n.start, n.end), n.text, text);
+  }
+});
+
+test('percent and symbol spellings support the same figure', () => {
+  for (const [passage, claim] of [
+    ['Output rose 12%.', 'Output rose 12 percent.'],
+    ['Output rose 12 percent.', 'Output rose 12%.']
+  ]) {
+    const n = run(passage, [claim]).atoms.find((atom) => atom.type === 'NUMBER');
+    assert.equal(n.verdict, VERDICT.SUPPORTED);
+    assert.equal(n.rule, 'number_match');
+  }
+});
+
+test('percentage point units stay distinct from a percent symbol', () => {
+  for (const suffix of ['percentage point', 'percentage points']) {
+    const n = extractNumbers(`12 ${suffix}`)[0];
+    assert.equal(n.unit, 'pp');
+    const r = run('Output rose 12%.', [`Output rose 12 ${suffix}.`]);
+    assert.equal(r.atoms.find((atom) => atom.type === 'NUMBER').rule, 'number_unit_mismatch');
+  }
 });
 
 test('percent is its own unit class', () => {
@@ -513,6 +581,10 @@ test('static server rejects malformed escapes and stays alive', async () => {
   try {
     const bad = await fetch(`http://127.0.0.1:${port}/%zz`);
     assert.equal(bad.status, 400);
+    for (const hiddenPath of ['/.git/HEAD', '/%2egit/config', '/.gitignore', '/src/.hidden/file.js']) {
+      const hidden = await fetch(`http://127.0.0.1:${port}${hiddenPath}`);
+      assert.equal(hidden.status, 403, hiddenPath);
+    }
     const good = await fetch(`http://127.0.0.1:${port}/index.html`);
     assert.equal(good.status, 200);
   } finally {

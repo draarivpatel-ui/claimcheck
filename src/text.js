@@ -61,7 +61,7 @@ export function stem(word) {
 
 // Numeric atom extraction: "1,200,000", "1.2 million", "3.4", "47%", "2x", "9".
 const NUM_RE = /(?<![\p{L}\p{N}])(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)/gu;
-const UNIT_AFTER_RE = /^\s?(%|percent|percentage points?|million|billion|thousand|x)\b/i;
+const UNIT_AFTER_RE = /^\s?(%|(?:percentage points?|percent|million|billion|thousand|x)\b)/i;
 const LETTER_OR_DIGIT_RE = /[\p{L}\p{N}]/u;
 
 function canonicalDecimalKey(raw, mult = 1) {

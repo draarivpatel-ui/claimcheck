@@ -137,6 +137,12 @@ function resetDiff() {
 }
 
 function compareRevisions() {
+  if (state.base && state.base.passage !== els.passage.value) {
+    state.base = null;
+    resetDiff();
+    els.diffSummary.innerHTML = '<p class="micro">The source passage changed. Check claims again to capture a new baseline before comparing revisions.</p>';
+    return;
+  }
   if (!state.base) runAnalysis({ quiet: true });
   if (!els.revision.value.trim()) {
     els.diffSummary.innerHTML = '<p class="micro">Paste a revised claim list first.</p>';

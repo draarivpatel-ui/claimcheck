@@ -33,6 +33,10 @@ const server = createServer((req, res) => {
     res.writeHead(400).end('bad request');
     return;
   }
+  if (urlPath.split(/[/\\]/).some((part) => part.startsWith('.') && part !== '.' && part !== '..')) {
+    res.writeHead(403).end('forbidden');
+    return;
+  }
   let rel = normalize(urlPath).replace(/^([/\\])+/, '');
   if (rel === '' || rel === '.') rel = 'index.html';
   const file = join(root, rel);
@@ -44,7 +48,8 @@ const server = createServer((req, res) => {
   try {
     if (statSync(target).isDirectory()) target = join(target, 'index.html');
     target = realpathSync(target);
-    if (!target.startsWith(root + sep) && target !== root) {
+    if ((!target.startsWith(root + sep) && target !== root) ||
+        target.slice(root.length + 1).split(sep).some((part) => part.startsWith('.'))) {
       res.writeHead(403).end('forbidden');
       return;
     }
