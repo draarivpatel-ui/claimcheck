@@ -15,7 +15,7 @@ and about 1,000 lines of plain JavaScript.
 Passage  →  atomize(claim)  →  rule per atom  →  verdict + span + rule + fix
 ```
 
-Live demo: <https://aariv.me/claimcheck/>
+Live demo: <https://aariv.xyz/claimcheck/>
 
 ## Why deterministic
 
