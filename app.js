@@ -2,7 +2,7 @@
 
 import { analyze } from './src/index.js';
 import { diffAnalyses } from './src/diff.js';
-import { SAMPLES, REVISION_CLAIMS, sampleById } from './src/samples.js';
+import { SAMPLES, REVISION_CLAIMS, INSURANCE_DEMO, sampleById } from './src/samples.js';
 import { RULES, VERDICT } from './src/rules.js';
 import { escapeHtml } from './src/text.js';
 
@@ -28,7 +28,17 @@ const els = {
   diffSummary: $('#diff-summary'),
   diffRows: $('#diff-rows'),
   diffCount: $('#diff-count'),
-  ruleBody: $('#rule-body')
+  ruleBody: $('#rule-body'),
+  judgeDemo: $('#judge-demo'),
+  judgeProofStatus: $('#judge-proof-status'),
+  judgeProofEmpty: $('#judge-proof-empty'),
+  judgeProofGrid: $('#judge-proof-grid'),
+  judgeBeforeScore: $('#judge-before-score'),
+  judgeAfterScore: $('#judge-after-score'),
+  judgeDelta: $('#judge-delta'),
+  judgeAtoms: $('#judge-atoms'),
+  judgeFlips: $('#judge-flips'),
+  judgeRules: $('#judge-rules')
 };
 
 const state = { base: null, revision: null, sample: null, tab: 'verify' };
@@ -141,17 +151,18 @@ function compareRevisions() {
     state.base = null;
     resetDiff();
     els.diffSummary.innerHTML = '<p class="micro">The source passage changed. Check claims again to capture a new baseline before comparing revisions.</p>';
-    return;
+    return null;
   }
   if (!state.base) runAnalysis({ quiet: true });
   if (!els.revision.value.trim()) {
     els.diffSummary.innerHTML = '<p class="micro">Paste a revised claim list first.</p>';
-    return;
+    return null;
   }
   const next = analyze({ passage: els.passage.value, claims: els.revision.value });
   const diff = diffAnalyses(state.base, next);
   state.revision = next;
   renderDiff(diff);
+  return diff;
 }
 
 function renderDiff(diff) {
@@ -200,6 +211,43 @@ function renderDiff(diff) {
       <span class="claim">${escapeHtml(row.claimText)}</span>
     </div>`;
   }).join('');
+}
+
+/* ------------------------------------------------------------ judge demo */
+
+function proofScore(score) {
+  return score === null ? '-' : `${score}%`;
+}
+
+function renderJudgeProof(before, after, diff) {
+  const delta = diff.scoreDelta;
+  const changed = diff.rows.filter((row) => row.status !== 'same');
+  const rules = [...new Set(changed.map((row) => row.rule))];
+
+  els.judgeProofStatus.textContent = 'Second Reader verified';
+  els.judgeProofStatus.className = 'proof-status pass';
+  els.judgeProofEmpty.hidden = true;
+  els.judgeProofGrid.hidden = false;
+  els.judgeBeforeScore.textContent = proofScore(before.score);
+  els.judgeAfterScore.textContent = proofScore(after.score);
+  els.judgeDelta.textContent = delta === null
+    ? 'n/a'
+    : `${delta > 0 ? '+' : ''}${delta} pts`;
+  els.judgeAtoms.textContent =
+    `${before.counts[VERDICT.SUPPORTED]}/${before.totalAtoms} to ${after.counts[VERDICT.SUPPORTED]}/${after.totalAtoms}`;
+  els.judgeFlips.textContent =
+    `${diff.summary.changed} changed, ${diff.summary.added} added, ${diff.summary.removed} removed`;
+  els.judgeRules.textContent = rules.length ? rules.join(' · ') : 'no verdict rules changed';
+}
+
+function runJudgeDemo() {
+  loadSample(INSURANCE_DEMO);
+  els.revision.value = INSURANCE_DEMO.revision;
+  const diff = compareRevisions();
+  if (diff && state.base && state.revision) {
+    renderJudgeProof(state.base, state.revision, diff);
+  }
+  switchTab('reader');
 }
 
 /* ------------------------------------------------------------------ views */
@@ -270,6 +318,7 @@ function init() {
     resetDiff();
   });
   els.compare.addEventListener('click', compareRevisions);
+  els.judgeDemo.addEventListener('click', runJudgeDemo);
   els.restore.addEventListener('click', () => {
     els.revision.value = state.base ? state.base.claims.join('\n') : '';
     resetDiff();

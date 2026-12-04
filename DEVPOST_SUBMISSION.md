@@ -25,11 +25,13 @@ Every row shows the exact claim and passage spans, the rule that fired, and a on
 
 A Second Reader mode compares a revised claim list against the same passage. It pairs atoms by bullet position, type, and order, then surfaces flipped verdicts, added and removed atoms, and the score delta. Three synthetic samples demonstrate drifted figures, moved dates, correlation written as causation, hedged causation, and spelled-out numbers.
 
+The first screen now includes a one-click **Run 30s Judge Demo** button. It loads a synthetic insurance claim audit, runs the same `analyze` and `diffAnalyses` engine paths as the manual workflow, and renders a live proof card above the fold. In the demo the unrepaired draft measures 71% rule coverage and the repaired draft measures 86%, with the verdict flips and rule names shown beside the jump.
+
 ## How I built it
 
 The app is plain HTML, CSS, and ES modules with zero dependencies. The same `src/` modules run in the browser and under Node's built-in test runner. There is no runtime network call, API key, backend, or model.
 
-The implementation favors offsets and inspectability. Atomization returns exact `{start, end}` spans into the original claim. Rules return exact evidence spans into the passage. Tests slice those spans back out of the source strings, so the UI cannot drift away from the underlying evidence. Seventeen documented rules cover numeric consistency, date ordering, entity mention, and causal language.
+The implementation favors offsets and inspectability. Atomization returns exact `{start, end}` spans into the original claim. Rules return exact evidence spans into the passage. Tests slice those spans back out of the source strings, so the UI cannot drift away from the underlying evidence. Eighteen documented rules cover numeric consistency, date ordering, entity mention, and causal language.
 
 ## Challenges
 

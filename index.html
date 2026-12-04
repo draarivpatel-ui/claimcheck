@@ -47,6 +47,50 @@
   </header>
 
   <main class="shell">
+    <section class="judge-demo" aria-labelledby="judge-demo-title">
+      <div class="judge-copy">
+        <p class="eyebrow">Judge proof</p>
+        <h2 id="judge-demo-title">Copied claims drift when a digit, year, name, or causal verb separates from the passage meant to support them.</h2>
+      </div>
+      <div class="judge-action">
+        <button id="judge-demo" class="btn primary" type="button">Run 30s Judge Demo</button>
+        <span class="micro">Synthetic input. Real engine. Zero network.</span>
+      </div>
+      <div class="proof-card" id="judge-proof" aria-live="polite">
+        <div class="proof-head">
+          <span class="proof-kicker">Live proof verdict</span>
+          <span class="proof-status" id="judge-proof-status">Waiting for one click</span>
+        </div>
+        <p class="proof-empty" id="judge-proof-empty">The measured before and after scores appear here.</p>
+        <div class="proof-grid" id="judge-proof-grid" hidden>
+          <div class="proof-score">
+            <span class="proof-label">Rule coverage</span>
+            <div class="proof-move">
+              <span id="judge-before-score">-</span>
+              <span class="proof-to">to</span>
+              <span id="judge-after-score">-</span>
+            </div>
+          </div>
+          <div class="proof-metric">
+            <span class="proof-label">Score delta</span>
+            <strong id="judge-delta">-</strong>
+          </div>
+          <div class="proof-metric">
+            <span class="proof-label">Supported atoms</span>
+            <strong id="judge-atoms">-</strong>
+          </div>
+          <div class="proof-metric">
+            <span class="proof-label">Second Reader rows</span>
+            <strong id="judge-flips">-</strong>
+          </div>
+          <div class="proof-metric proof-rules">
+            <span class="proof-label">Rules in the proof</span>
+            <strong id="judge-rules">-</strong>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- ------------------------------------------------------------ VERIFY -->
     <section id="view-verify" class="view" role="tabpanel" aria-labelledby="tab-verify">
       <div class="grid">
@@ -154,7 +198,7 @@
     <section id="view-rules" class="view" role="tabpanel" aria-labelledby="tab-rules" hidden>
       <div class="rules-grid">
         <article class="panel">
-          <div class="panel-head"><h2>Every rule that can fire</h2><span class="micro">17 rules · 4 families</span></div>
+          <div class="panel-head"><h2>Every rule that can fire</h2><span class="micro">18 rules · 4 families</span></div>
           <div class="table-wrap">
             <table id="rule-table">
               <thead>

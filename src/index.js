@@ -7,7 +7,7 @@ export {
   CORRELATION_CUES, ORDER_CUES, ATOM_TYPES
 } from './atomize.js';
 export { VERDICT, RULES, JUDGES } from './rules.js';
-export { SAMPLES, REVISION_CLAIMS, sampleById } from './samples.js';
+export { SAMPLES, REVISION_CLAIMS, INSURANCE_DEMO, sampleById } from './samples.js';
 export {
   splitSentences, extractNumbers, extractDates, sentenceAt, words, contentWords,
   stem, escapeReg, normPhrase, escapeHtml

@@ -34,14 +34,14 @@ mentions it - with the exact span and the rule that fired.
 5. **Second reader mode**: paste a revision, and it re-runs the pass and diffs the
    verdicts (`SUPPORTED → UNSUPPORTED`, score delta, added/removed atoms).
 
-Seventeen rules across four families:
+Eighteen rules across four families:
 
 | Family | Rules |
 |---|---|
 | Numeric consistency | `number_match`, `number_mismatch`, `number_unit_mismatch`, `number_without_figure`, `anchor_absent` |
 | Date ordering | `date_match`, `date_order_conflict`, `date_mismatch`, `date_absent` |
 | Entity mention | `entity_mention`, `entity_variant`, `entity_absent` |
-| Causal language | `causal_supported`, `correlation_as_causation`, `hedge_weakens_causal`, `causal_unclear`, `causal_no_basis` |
+| Causal language | `causal_supported`, `correlation_as_causation`, `hedge_weakens_causal`, `causal_direction_mismatch`, `causal_unclear`, `causal_no_basis` |
 
 The two rules I am proudest of are `correlation_as_causation` (the claim says "causes"
 but the passage only says "associated with" or "tends to") and `hedge_weakens_causal`

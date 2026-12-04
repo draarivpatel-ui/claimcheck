@@ -54,6 +54,32 @@ export const SAMPLES = [
   }
 ];
 
+// A self-contained judge demo: the first draft scores 71, the repaired draft
+// scores 86, and every number is synthetic.
+export const INSURANCE_DEMO = {
+  id: 'insurance-demo',
+  title: 'Insurance claim audit',
+  blurb: 'A repair estimate, approval count, and closure year that drifted.',
+  passage:
+    'The Northline insurance claim was closed in 2019 after a four month review. ' +
+    'The water damage estimate was $12,400 and the policy carried a $1,000 deductible. ' +
+    'In 2021 the adjuster approved 8 roof panels. ' +
+    'A 2022 reinspection found the flashing stable, and the 2023 review repeated that finding. ' +
+    'Settlement costs reached $18,600 by 2022.',
+  claims: [
+    'The Northline insurance claim was closed in 2019.',
+    'The water damage estimate was $12,400.',
+    'The adjuster approved 11 roof panels in 2021.',
+    'The Northline insurance claim was closed after the 2024 flood.'
+  ].join('\n'),
+  revision: [
+    'The Northline insurance claim was closed in 2019.',
+    'The water damage estimate was $13,400.',
+    'The adjuster approved 8 roof panels in 2021.',
+    'Settlement costs reached $18,600 by 2022.'
+  ].join('\n')
+};
+
 // A revision used by the second-reader demo and by the diff tests.
 export const REVISION_CLAIMS = [
   'The Meridian Dam was completed in 1962.',

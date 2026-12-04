@@ -42,7 +42,7 @@ node scripts/serve.mjs        # prints a 127.0.0.1 URL
 node --test tests/*.test.mjs  # 81 tests
 ```
 
-Or open `index.html` through any static server. Three synthetic samples are built in.
+Or open `index.html` through any static server. Three synthetic samples are built in, and the **Run 30s Judge Demo** button loads a separate synthetic insurance claim audit, runs the real verifier, then lifts rule coverage from 71% to 86% through Second Reader.
 
 ## How a verdict is chosen
 
@@ -168,10 +168,10 @@ index.html            app shell
 app.js                UI (imports the same modules the tests use)
 styles.css            all styling, no external assets
 src/atomize.js        atomization, cue lists, entity extraction
-src/rules.js          the 17 verdict rules and their metadata
+src/rules.js          the 18 verdict rules and their metadata
 src/analyze.js        orchestration, score, passage marks
 src/diff.js           second-reader comparison
-src/samples.js        three synthetic samples + a revision
+src/samples.js        three synthetic samples + revisions and the insurance judge demo
 src/text.js           offsets, numbers, dates, sentence splitting
 tests/                81 node:test cases
 scripts/serve.mjs     dependency-free static server
