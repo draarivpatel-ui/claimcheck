@@ -115,9 +115,11 @@ headless Chrome (screenshots and demo capture) · no dependencies, no network, n
 
 ## Try it
 
-- Live: <https://aariv.me/claimcheck/>
+- Live: <https://aariv.xyz/claimcheck/>
 - Code: <https://github.com/draarivpatel-ui/claimcheck>
 - Demo video: `video/demo.mp4` in the repository (no external upload)
+- Screenshots: `screenshots/01-verify-dam.png`, `screenshots/02-correlation.png`, and `screenshots/03-second-reader.png`
+- Polished submission copy: `DEVPOST_SUBMISSION.md`
 
 ## AI disclosure
 

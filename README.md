@@ -17,6 +17,8 @@ Passage  →  atomize(claim)  →  rule per atom  →  verdict + span + rule + f
 
 Live demo: <https://aariv.xyz/claimcheck/>
 
+Devpost-ready copy: [DEVPOST_SUBMISSION.md](DEVPOST_SUBMISSION.md)
+
 ## Why deterministic
 
 Many "check my notes" tools ask a language model. A model can hallucinate a
@@ -175,6 +177,8 @@ tests/                81 node:test cases
 scripts/serve.mjs     dependency-free static server
 scripts/screenshots.mjs  three 1440x900 headless captures
 video/                narration, steps, demo.mp4
+DEVPOST.md             long-form project writeup
+DEVPOST_SUBMISSION.md  concise Devpost-ready copy
 ```
 
 ## AI disclosure
